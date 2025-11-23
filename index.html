@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pacman Green Patrol: ภารกิจ 5 ด่าน</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;700&family=Press+Start+2P&display=swap');
+
+        body {
+            background-color: #050505;
+            color: white;
+            font-family: 'Kanit', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+
+        h1 {
+            font-family: 'Press Start 2P', cursive;
+            color: #4CAF50; /* Green theme color */
+            text-shadow: 0 0 10px #4CAF50;
+            margin-bottom: 10px;
+            font-size: 24px;
+            text-align: center;
+        }
+
+        #game-container {
+            position: relative;
+            box-shadow: 0 0 20px rgba(0, 128, 0, 0.5); /* Green shadow */
+            border: 4px solid #005600; /* Dark green border */
+            border-radius: 10px;
+            transition: box-shadow 0.5s, border-color 0.5s;
+            background-color: #000;
+        }
+
+        /* Dynamic Level Border for visual feedback */
+        .level-border-L2 { box-shadow: 0 0 20px rgba(255, 165, 0, 0.7) !important; border-color: #FFA500 !important; }
+        .level-border-L3 { box-shadow: 0 0 20px rgba(100, 100, 100, 0.7) !important; border-color: #646464 !important; }
+        .level-border-L4 { box-shadow: 0 0 20px rgba(204, 0, 0, 0.7) !important; border-color: #CC0000 !important; }
+        .level-border-L5 { box-shadow: 0 0 20px rgba(0, 255, 0, 0.9) !important; border-color: #00FF00 !important; }
+
+        canvas {
+            background-color: #000;
+            display: block;
+            border-radius: 6px;
+        }
+
+        /* UI Overlay */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 15px;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none; 
+            font-family: 'Press Start 2P', cursive;
+            font-size: 16px;
+            z-index: 10;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 100%);
+            border-radius: 8px 8px 0 0;
+            height: 60px;
+        }
+
+        .hearts { color: #ff3333; text-shadow: 2px 2px 0px #000; }
+        .score { color: #fff; text-shadow: 2px 2px 0px #000; }
+        .level-badge { color: #00FF00; text-shadow: 0 0 5px #00FF00; }
+
+        .status-msg {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #00ffff;
+            text-shadow: 0 0 5px #00ffff;
+            font-weight: bold;
+            font-size: 18px;
+            display: none;
+            background: rgba(0,0,0,0.7);
+            padding: 5px 10px;
+            border-radius: 5px;
+            z-index: 15;
+        }
+
+        /* Modal for Quiz and Game Over */
+        #modal-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            visibility: hidden; 
+        }
+
+        #modal-content {
+            background: #1e2a1e; 
+            padding: 30px;
+            border-radius: 15px;
+            border: 2px solid #4CAF50;
+            text-align: center;
+            max-width: 400px;
+            width: 80%;
+            box-shadow: 0 0 30px rgba(76, 175, 80, 0.5);
+            color: white;
+        }
+
+        #modal-title {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: #9CCC65; 
+        }
+
+        #modal-body {
+            font-size: 18px;
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+
+        .btn {
+            background: #2e462e;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-family: 'Kanit', sans-serif;
+            font-size: 16px;
+            transition: 0.2s;
+        }
+
+        .btn:hover {
+            background: #4CAF50;
+            transform: scale(1.05);
+        }
+
+        .btn-answer {
+            display: block;
+            width: 100%;
+            background: #2a3a2a;
+            border: 1px solid #4CAF50;
+            margin-bottom: 10px;
+            text-align: left;
+        }
+
+        .btn-answer:hover {
+            background: #3c5c3c;
+            border-color: #9CCC65;
+        }
+
+        /* Freeze Effect Overlay */
+        .frozen-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 255, 255, 0.1);
+            pointer-events: none;
+            display: none;
+            z-index: 5;
+            box-shadow: inset 0 0 50px #00ffff;
+        }
+        
+        @media (max-width: 600px) {
+           h1 { font-size: 16px; }
+           #modal-content { padding: 15px; }
+           .btn-answer { font-size: 14px; }
+           #ui-layer { font-size: 10px; padding: 5px; height: 40px; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>Pacman Green Patrol: ภารกิจ 5 ด่าน</h1>
+
+    <div id="game-container">
+        <canvas id="gameCanvas" width="600" height="600"></canvas>
+        
+        <div id="ui-layer">
+            <!-- Display Hearts -->
+            <div id="hearts-display" class="hearts">❤️❤️❤️❤️❤️</div>
+            <!-- Display Current Level -->
+            <div id="level-display" class="level-badge">LEVEL 1</div>
+            <!-- Display Score -->
+            <div id="score-display" class="score">ภารกิจ: 0/5</div>
+        </div>
+
+        <div id="freeze-msg" class="status-msg">❄️ ถูกแช่แข็ง! 5s ❄️</div>
+        <div id="frozen-overlay" class="frozen-overlay"></div>
+
+        <!-- Popups -->
+        <div id="modal-overlay">
+            <div id="modal-content">
+                <h2 id="modal-title">เริ่มภารกิจ 5 ด่าน</h2>
+                <div id="modal-body">
+                    <b>กฎ:</b> เก็บใบไม้ 🌿 (5 ใบ) เพื่อตอบคำถามแต่ละด่าน<br>
+                    <span style="color: #9CCC65; font-size: 0.9em;">(ตอบถูก เก็บใบไม้สำเร็จ / ตอบผิด ใบไม้จะกลับมา + ถูกแช่แข็ง 5s)</span><br>
+                    <hr style="margin: 10px 0;">
+                    <b>อันตราย:</b> ชน **ถังมลพิษ ☣️** ทำให้แข็ง / ชน **ผีมลพิษ** ทำให้เสีย 1 หัวใจ
+                </div>
+                <div id="modal-actions">
+                    <button class="btn" onclick="startGame()">เริ่มเกม</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <p style="font-size: 12px; color: #888; margin-top: 10px;">ใช้ปุ่มลูกศร Arrow Keys ในการบังคับ</p>
+
+    <script>
+        // --- Game Config & Variables ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const TILE_SIZE = 30; 
+        const ROWS = 20;
+        const COLS = 20;
+        const SPEED = 3; 
+
+        // Game State
+        let gameRunning = false;
+        let isPaused = false; 
+        let hearts = 5;
+        const totalQuestions = 5; // Fixed 5 questions per level
+        let questionsAnswered = 0;
+        let currentLevel = 1; 
+        const maxLevels = 5;
+        let mapColor = ""; 
+        let globalTime = 0; 
+        let NUM_NEGATIVE_ITEMS = 3; 
+
+        // Items & Quiz State
+        let missionItems = []; 
+        let negativeItems = []; 
+        let currentQuizItem = null; 
+
+        // --- Level Settings ---
+        const levelSettings = [
+            {}, // Index 0 unused
+            // Level 1: รักษ์โลกเบื้องต้น
+            { mapColor: "#1919A6", ghostSpeed: 2.0, numBarrels: 3, title: "ด่าน 1: ภารกิจรักษ์โลกเบื้องต้น" },
+            // Level 2: Python เบื้องต้น
+            { mapColor: "#A36D00", ghostSpeed: 2.2, numBarrels: 4, title: "ด่าน 2: ภารกิจ Python เบื้องต้น" },
+            // Level 3: คัดแยกขยะ
+            { mapColor: "#504E4E", ghostSpeed: 2.5, numBarrels: 5, title: "ด่าน 3: ภารกิจคัดแยกขยะ" },
+            // Level 4: Python ขั้นกลาง
+            { mapColor: "#CC0000", ghostSpeed: 2.8, numBarrels: 5, title: "ด่าน 4: ภารกิจ Python ขั้นกลาง" },
+            // Level 5: อนุรักษ์ขั้นสูง
+            { mapColor: "#00CC66", ghostSpeed: 3.0, numBarrels: 6, title: "ด่าน 5: ภารกิจอนุรักษ์ขั้นสูง" }
+        ];
+
+        // --- Map Design ---
+        const mapDesign = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1],
+            [1,0,1,1,1,0,1,1,0,1,1,0,1,1,0,1,1,1,0,1],
+            [1,0,1,1,1,0,1,1,0,1,1,0,1,1,0,1,1,1,0,1],
+            [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+            [1,0,1,1,0,1,0,1,1,1,1,1,1,0,1,0,1,1,0,1],
+            [1,0,0,0,0,1,0,0,0,1,1,0,0,0,1,0,0,0,0,1],
+            [1,1,1,1,0,1,1,1,0,1,1,0,1,1,1,0,1,1,1,1],
+            [0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0], 
+            [1,1,1,1,0,1,0,1,1,0,0,1,1,0,1,0,1,1,1,1],
+            [1,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,1],
+            [1,0,1,1,0,1,0,1,1,1,1,1,1,0,1,0,1,1,0,1],
+            [1,0,0,1,0,1,0,0,0,0,0,0,0,0,1,0,1,0,0,1],
+            [1,1,0,1,0,1,0,1,1,1,1,1,1,0,1,0,1,0,1,1],
+            [1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1],
+            [1,0,1,1,1,1,1,1,0,1,1,0,1,1,1,1,1,1,0,1],
+            [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], 
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+
+        // --- Question Database (Organized by Level) ---
+        const levelQuestions = [
+            [], // Index 0 unused
+            // Level 1: รักษ์โลกเบื้องต้น
+            [
+                { q: "พลาสติกชนิดใดที่รีไซเคิลได้ยากที่สุดและควรหลีกเลี่ยง?", a: ["PE (ถุงพลาสติก)", "PVC (ท่อ/สายไฟ)", "PET (ขวดน้ำดื่ม)", "PP (กล่องอาหาร)"], correct: 1 },
+                { q: "ปรากฏการณ์เรือนกระจกเกิดจากแก๊สใดเป็นหลัก?", a: ["ออกซิเจน (O₂)", "ไนโตรเจน (N₂)", "คาร์บอนไดออกไซด์ (CO₂)", "ฮีเลียม (He)"], correct: 2 },
+                { q: "การลดปริมาณขยะตามหลัก 3R ข้อแรกคืออะไร?", a: ["Reuse (ใช้ซ้ำ)", "Reduce (ลดใช้)", "Recycle (นำกลับมาใช้ใหม่)", "Repair (ซ่อมแซม)"], correct: 1 },
+                { q: "แหล่งพลังงานสะอาดที่ไม่ก่อให้เกิดมลพิษทางอากาศคืออะไร?", a: ["ถ่านหิน", "น้ำมันปิโตรเลียม", "พลังงานแสงอาทิตย์", "ก๊าซธรรมชาติ"], correct: 2 },
+                { q: "ภาวะที่น้ำเปลี่ยนเป็นสีเขียวเข้ม มีกลิ่นเหม็น เกิดจากสาเหตุใด?", a: ["น้ำเสียจากโรงงาน", "น้ำท่วม", "การสะสมของสารอาหารมากเกินไป (Eutrophication)", "การปล่อยน้ำดีลงแหล่งน้ำ"], correct: 2 }
+            ],
+            // Level 2: Python เบื้องต้น
+            [
+                { q: "คำสั่งใดใช้ในการแสดงผลลัพธ์ออกทางหน้าจอใน Python?", a: ["echo()", "output()", "print()", "show()"], correct: 2 },
+                { q: "Type ใดใช้เก็บตัวเลขจำนวนเต็มใน Python?", a: ["float", "str", "bool", "int"], correct: 3 },
+                { q: "ตัวดำเนินการใดใช้สำหรับยกกำลังใน Python?", a: ["^", "**", "*/", "///"], correct: 1 },
+                { q: "จะเริ่มต้นการสร้างฟังก์ชันใน Python ด้วยคำสั่งใด?", a: ["function", "new_func", "def", "func"], correct: 2 },
+                { q: "Comment ใน Python ใช้สัญลักษณ์ใด?", a: ["//", "--", "#", "/*"], correct: 2 }
+            ],
+            // Level 3: การคัดแยกขยะ
+            [
+                { q: "ขวดพลาสติกใส (PET) ควรทิ้งลงในถังขยะประเภทใด?", a: ["อินทรีย์ (เขียว)", "ทั่วไป (ฟ้า)", "รีไซเคิล (เหลือง)", "อันตราย (แดง)"], correct: 2 },
+                { q: "เศษอาหารและผักผลไม้ควรทิ้งลงในถังขยะประเภทใด?", a: ["อินทรีย์ (เขียว)", "รีไซเคิล (เหลือง)", "ทั่วไป (ฟ้า)", "อันตราย (แดง)"], correct: 0 },
+                { q: "ขยะที่มีสารอันตราย เช่น แบตเตอรี่ หรือหลอดไฟ ควรทิ้งลงถังประเภทใด?", a: ["รีไซเคิล (เหลือง)", "อันตราย (แดง)", "ทั่วไป (ฟ้า)", "อินทรีย์ (เขียว)"], correct: 1 },
+                { q: "ถุงพลาสติก, โฟม, และกระดาษเปื้อนที่ไม่สามารถนำกลับมาใช้ได้ควรทิ้งลงในถังใด?", a: ["ทั่วไป (ฟ้า)", "อินทรีย์ (เขียว)", "รีไซเคิล (เหลือง)", "อันตราย (แดง)"], correct: 0 },
+                { q: "ก่อนทิ้งขวดแก้วลงถังรีไซเคิล ควรทำอย่างไร?", a: ["ทำลายให้แตก", "ทิ้งลงทันที", "ล้างทำความสะอาด", "ห่อด้วยกระดาษ"], correct: 2 }
+            ],
+            // Level 4: Python ขั้นกลาง
+            [
+                { q: "โครงสร้างข้อมูลใดใน Python ที่ไม่สามารถเปลี่ยนแปลงสมาชิกได้ (Immutable)?", a: ["List", "Dictionary", "Set", "Tuple"], correct: 3 },
+                { q: "คำสั่งใดใช้หยุดการทำงานของลูปปัจจุบัน และข้ามไปรอบถัดไป?", a: ["break", "pass", "continue", "return"], correct: 2 },
+                { q: "Method ใดใช้เพิ่มสมาชิกใหม่เข้าไปที่ท้ายสุดของ List ใน Python?", a: ["insert()", "add()", "extend()", "append()"], correct: 3 },
+                { q: "ใน Python, Error ที่เกิดขึ้นขณะโปรแกรมกำลังทำงานเรียกว่าอะไร?", a: ["Syntax Error", "Warning", "Exception", "Runtime Fault"], correct: 2 },
+                { q: "อะไรคือผลลัพธ์ของ `[i for i in range(3)]`?", a: ["(0, 1, 2)", "{0, 1, 2}", "[1, 2, 3]", "[0, 1, 2]"], correct: 3 }
+            ],
+            // Level 5: วิธีการรักษ์โลกขั้นสูง
+            [
+                { q: "\"Carbon Footprint\" คืออะไร?", a: ["รอยเท้าบนพื้นดิน", "ปริมาณการใช้พลังงานไฟฟ้า", "ปริมาณแก๊สเรือนกระจกทั้งหมดที่ปล่อยออกมา", "พื้นที่ป่าที่ต้องใช้ในการดูดซับ CO₂"], correct: 2 },
+                { q: "การรับรองสินค้า \"Fair Trade\" มักคำนึงถึงด้านใดนอกเหนือจากสิ่งแวดล้อม?", a: ["การตลาด", "ความคุ้มค่าราคา", "ความเป็นธรรมทางสังคม/แรงงาน", "ความสวยงามของบรรจุภัณฑ์"], correct: 2 },
+                { q: "การเกษตรแบบยั่งยืนที่ผสมผสานต้นไม้เข้ากับการปลูกพืชและเลี้ยงสัตว์เรียกว่าอะไร?", a: ["เกษตรเดี่ยว", "วนเกษตร (Agroforestry)", "เกษตรเคมี", "เกษตรอินทรีย์"], correct: 1 },
+                { q: "\"Biodegradable plastic\" มักจะสลายตัวได้สมบูรณ์ในสภาพแวดล้อมแบบใด?", a: ["ในมหาสมุทร", "ในกองขยะทั่วไป", "เฉพาะในโรงงานอุตสาหกรรมที่มีอุณหภูมิสูง", "ใต้แสงอาทิตย์"], correct: 2 },
+                { q: "หนึ่งในเป้าหมายการพัฒนาที่ยั่งยืน (SDGs) ของ UN คืออะไร?", a: ["การสร้างหุ่นยนต์", "การควบคุมประชากรโลก", "การจัดการน้ำและสุขาภิบาลที่ยั่งยืน", "การสำรวจอวกาศ"], correct: 2 }
+            ]
+        ];
+
+        // --- Utility Functions ---
+
+        /** Function to shuffle an array (Fisher-Yates) */
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        // --- Classes ---
+
+        class Pacman {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.x = TILE_SIZE * 1.5;
+                this.y = TILE_SIZE * 2.5; 
+                this.radius = TILE_SIZE / 2 - 2;
+                this.dir = { x: 0, y: 0 };
+                this.nextDir = { x: 0, y: 0 };
+                this.speed = SPEED;
+                this.mouthOpen = 0;
+                this.mouthSpeed = 0.2;
+                this.angle = 0;
+                this.frozen = false;
+                this.freezeEndTime = 0;
+            }
+
+            update() {
+                if (this.frozen) {
+                    if (Date.now() > this.freezeEndTime) {
+                        this.frozen = false;
+                        document.getElementById('freeze-msg').style.display = 'none';
+                        document.getElementById('frozen-overlay').style.display = 'none';
+                    } else {
+                        const remaining = Math.ceil((this.freezeEndTime - Date.now()) / 1000);
+                        document.getElementById('freeze-msg').innerText = `❄️ ถูกแช่แข็ง! ${remaining}s ❄️`;
+                        return; 
+                    }
+                }
+
+                if (this.nextDir.x !== 0 || this.nextDir.y !== 0) {
+                    if (canMove(this.x, this.y, this.nextDir.x, this.nextDir.y)) {
+                        this.dir = { ...this.nextDir };
+                        this.nextDir = { x: 0, y: 0 };
+                    }
+                }
+
+                if (canMove(this.x, this.y, this.dir.x, this.dir.y)) {
+                    this.x += this.dir.x * this.speed;
+                    this.y += this.dir.y * this.speed;
+                    
+                    this.mouthOpen += this.mouthSpeed;
+                    if (this.mouthOpen > 0.2 * Math.PI || this.mouthOpen < 0) {
+                        this.mouthSpeed = -this.mouthSpeed;
+                    }
+                }
+
+                if (this.dir.x === 1) this.angle = 0;
+                if (this.dir.x === -1) this.angle = Math.PI;
+                if (this.dir.y === 1) this.angle = Math.PI / 2;
+                if (this.dir.y === -1) this.angle = -Math.PI / 2;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+
+                ctx.fillStyle = this.frozen ? '#00ffff' : '#4CAF50'; 
+                if(this.frozen) { 
+                    ctx.shadowBlur = 15; 
+                    ctx.shadowColor = "#00ffff";
+                } else {
+                    ctx.shadowBlur = 0;
+                }
+
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, (this.mouthOpen), (2 * Math.PI - this.mouthOpen));
+                ctx.lineTo(0, 0);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            freeze(seconds) {
+                this.frozen = true;
+                this.freezeEndTime = Date.now() + (seconds * 1000);
+                document.getElementById('freeze-msg').style.display = 'block';
+                document.getElementById('frozen-overlay').style.display = 'block';
+                this.dir = {x:0, y:0};
+                this.nextDir = {x:0, y:0};
+            }
+        }
+
+        class Ghost {
+            constructor(color, startX, startY) {
+                this.color = color;
+                this.startPos = { x: startX * TILE_SIZE + TILE_SIZE/2, y: startY * TILE_SIZE + TILE_SIZE/2 };
+                this.reset();
+            }
+
+            reset() {
+                this.x = this.startPos.x;
+                this.y = this.startPos.y;
+                this.radius = TILE_SIZE / 2 - 2;
+                // Get speed from current level setting
+                this.speed = levelSettings[currentLevel].ghostSpeed; 
+                this.dir = { x: 1, y: 0 };
+            }
+
+            update() {
+                if (player.frozen) return; 
+
+                if (!canMove(this.x, this.y, this.dir.x, this.dir.y)) {
+                    this.changeDirection();
+                } else if (Math.random() < 0.02 && isAtIntersection(this.x, this.y)) {
+                    this.changeDirection();
+                }
+
+                this.x += this.dir.x * this.speed;
+                this.y += this.dir.y * this.speed;
+            }
+
+            changeDirection() {
+                const directions = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }];
+                directions.sort(() => Math.random() - 0.5);
+                
+                for (let d of directions) {
+                    if (canMove(this.x, this.y, d.x, d.y)) {
+                        this.dir = d;
+                        return;
+                    }
+                }
+                this.dir.x *= -1;
+                this.dir.y *= -1;
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y - 2, this.radius, Math.PI, 0);
+                ctx.lineTo(this.x + this.radius, this.y + this.radius);
+                for(let i=1; i<=3; i++) {
+                    ctx.lineTo(this.x + this.radius - (2*this.radius/3)*i, this.y + this.radius - (i%2==0?3:0));
+                }
+                ctx.lineTo(this.x - this.radius, this.y + this.radius);
+                ctx.fill();
+
+                ctx.fillStyle = "white";
+                ctx.beginPath();
+                ctx.arc(this.x - 4, this.y - 4, 3, 0, Math.PI*2);
+                ctx.arc(this.x + 4, this.y - 4, 3, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = "black";
+                ctx.beginPath();
+                ctx.arc(this.x - 4 + this.dir.x, this.y - 4 + this.dir.y, 1.5, 0, Math.PI*2);
+                ctx.arc(this.x + 4 + this.dir.x, this.y - 4 + this.dir.y, 1.5, 0, Math.PI*2);
+                ctx.fill();
+            }
+        }
+
+        class MissionItem {
+            constructor(x, y) {
+                this.col = x;
+                this.row = y;
+                this.x = x * TILE_SIZE + TILE_SIZE/2;
+                this.y = y * TILE_SIZE + TILE_SIZE/2;
+                this.active = true;
+            }
+
+            draw() {
+                if (!this.active) return;
+                const scale = 1 + Math.sin(globalTime * 0.1) * 0.15; 
+                
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.scale(scale, scale);
+                ctx.font = "40px sans-serif"; 
+                ctx.fillStyle = "#A8E6CF"; 
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.shadowBlur = 15; 
+                ctx.shadowColor = "#33ff33"; 
+                ctx.fillText("🌿", 0, 0); 
+                ctx.restore();
+            }
+        }
+
+        class PollutionBarrel {
+            constructor(x, y) {
+                this.col = x;
+                this.row = y;
+                this.x = x * TILE_SIZE + TILE_SIZE/2;
+                this.y = y * TILE_SIZE + TILE_SIZE/2;
+                this.active = true;
+            }
+
+            draw() {
+                if (!this.active) return;
+                
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.font = "30px sans-serif"; 
+                ctx.fillStyle = "#FFC300"; 
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = "#FFC300";
+                ctx.fillText("☣️", 0, 0); 
+                ctx.restore();
+            }
+        }
+
+        // --- Instances ---
+        const player = new Pacman();
+        const ghosts = [
+            new Ghost('#8B4513', 9, 8), 
+            new Ghost('#808080', 10, 8), 
+            new Ghost('#00FFFF', 9, 9)  
+        ];
+
+        // --- Core Map & Item Setup ---
+
+        function canMove(cx, cy, dx, dy) {
+            const nextX = cx + dx * SPEED + (dx === 1 ? player.radius : (dx === -1 ? -player.radius : 0));
+            const nextY = cy + dy * SPEED + (dy === 1 ? player.radius : (dy === -1 ? -player.radius : 0));
+            const col = Math.floor(nextX / TILE_SIZE);
+            const row = Math.floor(nextY / TILE_SIZE);
+
+            if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return false;
+            if (mapDesign[row][col] === 1) return false;
+            
+            if (dx !== 0) {
+                const pixelOffset = cy % TILE_SIZE;
+                const center = TILE_SIZE / 2;
+                if (Math.abs(pixelOffset - center) > 6) return false; 
+            }
+            if (dy !== 0) { 
+                const pixelOffset = cx % TILE_SIZE;
+                const center = TILE_SIZE / 2;
+                if (Math.abs(pixelOffset - center) > 6) return false;
+            }
+            return true;
+        }
+
+        function isAtIntersection(x, y) {
+            const col = Math.floor(x / TILE_SIZE);
+            const row = Math.floor(y / TILE_SIZE);
+            let paths = 0;
+            if (mapDesign[row][col+1] === 0) paths++;
+            if (mapDesign[row][col-1] === 0) paths++;
+            if (mapDesign[row+1][col] === 0) paths++;
+            if (mapDesign[row-1][col] === 0) paths++;
+            return paths > 2;
+        }
+
+        function generateItems() {
+            missionItems = [];
+            negativeItems = [];
+            NUM_NEGATIVE_ITEMS = levelSettings[currentLevel].numBarrels; // Set barrel count for current level
+
+            const SAFE_START_ROW = 4; 
+            const availablePositions = [];
+
+            for (let r = SAFE_START_ROW; r < ROWS - 1; r++) {
+                for (let c = 1; c < COLS - 1; c++) {
+                    if (mapDesign[r][c] === 0) {
+                        if (r !== 2 || c !== 1) { 
+                            availablePositions.push({ r, c });
+                        }
+                    }
+                }
+            }
+            
+            shuffleArray(availablePositions);
+            
+            // Mission Items (Leaves) - MUST BE 5
+            for (let i = 0; i < totalQuestions && availablePositions.length > 0; i++) {
+                const pos = availablePositions.pop();
+                missionItems.push(new MissionItem(pos.c, pos.r));
+            }
+
+            // Negative Items (Pollution Barrels)
+            for (let i = 0; i < NUM_NEGATIVE_ITEMS && availablePositions.length > 0; i++) {
+                const pos = availablePositions.pop();
+                negativeItems.push(new PollutionBarrel(pos.c, pos.r));
+            }
+        }
+
+        function drawMap() {
+            ctx.fillStyle = "black";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            mapColor = levelSettings[currentLevel].mapColor;
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (mapDesign[r][c] === 1) {
+                        ctx.fillStyle = mapColor; 
+                        ctx.shadowBlur = 5;
+                        ctx.shadowColor = mapColor;
+                        ctx.fillRect(c * TILE_SIZE + 2, r * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+                        ctx.shadowBlur = 0;
+                    }
+                }
+            }
+        }
+
+        // --- Core Game Logic ---
+
+        function checkCollisions() {
+            if (isPaused) return;
+
+            // Check collision with Mission Items (Leaves)
+            for (let i = 0; i < missionItems.length; i++) {
+                let item = missionItems[i];
+                if (item.active) {
+                    const dist = Math.hypot(player.x - item.x, player.y - item.y);
+                    if (dist < TILE_SIZE / 2) {
+                        currentQuizItem = item; 
+                        triggerQuiz();
+                        return; 
+                    }
+                }
+            }
+
+            // Check collision with Negative Items (Pollution Barrels)
+            for (let i = 0; i < negativeItems.length; i++) {
+                let item = negativeItems[i];
+                if (item.active) {
+                    const dist = Math.hypot(player.x - item.x, player.y - item.y);
+                    if (dist < TILE_SIZE / 2) {
+                        item.active = false;
+                        player.freeze(5); 
+                        return;
+                    }
+                }
+            }
+
+            // Check collision with Ghosts (Pollution)
+            for (let g of ghosts) {
+                const dist = Math.hypot(player.x - g.x, player.y - g.y);
+                if (dist < TILE_SIZE - 5 && !player.frozen) {
+                    handleGhostHit();
+                    return;
+                }
+            }
+        }
+
+        function handleGhostHit() {
+            hearts--;
+            updateUI();
+            
+            if (hearts <= 0) {
+                gameOver(false);
+            } else {
+                // Reset player and ghosts position
+                player.reset();
+                ghosts.forEach(g => {
+                     g.reset();
+                });
+            }
+        }
+
+        function triggerQuiz() {
+            isPaused = true;
+            
+            // Get questions for the current level
+            const availableQuestions = levelQuestions[currentLevel];
+            if (!availableQuestions || availableQuestions.length === 0) {
+                console.error("No questions available for level:", currentLevel);
+                isPaused = false;
+                return;
+            }
+
+            // Shuffle the available questions and pick the first one
+            shuffleArray(availableQuestions);
+            const qData = availableQuestions[0]; 
+
+            const modal = document.getElementById('modal-overlay');
+            const title = document.getElementById('modal-title');
+            const body = document.getElementById('modal-body');
+            const actions = document.getElementById('modal-actions');
+
+            modal.style.visibility = 'visible';
+            title.innerText = `ภารกิจใบไม้: ตอบคำถาม (ด่าน ${currentLevel})`;
+            title.style.color = "#00ff00";
+            
+            let answersHTML = "";
+            let indices = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+            
+            body.innerHTML = `<p>${qData.q}</p>`;
+            
+            // Pass the correct index (0-3) from the original question object
+            const correctIndex = qData.correct;
+            
+            indices.forEach(i => {
+                // Check if the current button corresponds to the correct answer index
+                const isCorrect = (i === correctIndex); 
+                answersHTML += `<button class="btn btn-answer" onclick="handleAnswer(${isCorrect})">${qData.a[i]}</button>`;
+            });
+            
+            actions.innerHTML = answersHTML;
+        }
+
+        window.handleAnswer = function(isCorrect) {
+            document.getElementById('modal-overlay').style.visibility = 'hidden';
+            isPaused = false;
+
+            if (isCorrect) {
+                if (currentQuizItem) {
+                    currentQuizItem.active = false; // Item is officially collected
+                    currentQuizItem = null; // Clear reference
+                }
+
+                questionsAnswered++;
+                updateUI();
+                if (questionsAnswered >= totalQuestions) {
+                    if (currentLevel < maxLevels) {
+                        levelComplete();
+                    } else {
+                        gameOver(true); // Win the entire game
+                    }
+                }
+            } else {
+                // Wrong answer penalty: Item remains active, and Player is frozen
+                if (currentQuizItem) {
+                    // Item remains active for the user to try again
+                    currentQuizItem = null; 
+                }
+                player.freeze(5);
+            }
+        }
+
+        function updateUI() {
+            let heartsStr = "";
+            for(let i=0; i<hearts; i++) heartsStr += "❤️";
+            document.getElementById('hearts-display').innerText = heartsStr;
+            document.getElementById('score-display').innerText = `ภารกิจ: ${questionsAnswered}/${totalQuestions}`;
+            document.getElementById('level-display').innerText = `LEVEL ${currentLevel}`;
+            
+            // Update border based on level
+            const container = document.getElementById('game-container');
+            container.className = 'level-border-L' + currentLevel;
+            if (currentLevel === 1) container.className = ''; // No special border for L1
+        }
+
+        function levelComplete() {
+            isPaused = true;
+            const nextLevelNum = currentLevel + 1;
+            const modal = document.getElementById('modal-overlay');
+            const title = document.getElementById('modal-title');
+            const body = document.getElementById('modal-body');
+            const actions = document.getElementById('modal-actions');
+
+            modal.style.visibility = 'visible';
+            title.innerText = `ด่าน ${currentLevel} สำเร็จ!`;
+            title.style.color = "#4CAF50";
+            body.innerHTML = `คุณทำภารกิจสำเร็จในด่าน ${currentLevel} แล้ว! เตรียมเข้าสู่ **${levelSettings[nextLevelNum].title}** ผีจะเร็วขึ้นและมีถังมลพิษมากขึ้น!`;
+            actions.innerHTML = `<button class="btn" onclick="nextLevel(${nextLevelNum})">เริ่มด่าน ${nextLevelNum}</button>`;
+        }
+
+        window.nextLevel = function(newLevel) {
+            currentLevel = newLevel;
+            questionsAnswered = 0;
+            
+            generateItems(); // Regenerate items for new level
+            player.reset();
+            ghosts.forEach(g => g.reset()); // Reset ghosts with new speed
+            
+            updateUI();
+            document.getElementById('modal-overlay').style.visibility = 'hidden';
+            isPaused = false;
+        }
+
+        function gameOver(win) {
+            gameRunning = false;
+            const modal = document.getElementById('modal-overlay');
+            const title = document.getElementById('modal-title');
+            const body = document.getElementById('modal-body');
+            const actions = document.getElementById('modal-actions');
+
+            modal.style.visibility = 'visible';
+            if (win) {
+                title.innerText = "ภารกิจโลก 5 ด่านสำเร็จ!";
+                title.style.color = "#4CAF50";
+                body.innerHTML = "ยอดเยี่ยม! คุณคือฮีโร่ผู้พิทักษ์โลกที่เก่งทั้งด้านสิ่งแวดล้อมและโค้ด Python!";
+            } else {
+                title.innerText = "เกมโอเวอร์";
+                title.style.color = "red";
+                body.innerHTML = `น่าเสียดาย! คุณถูกมลพิษโจมตีจนหมดแรง! (สำเร็จไป ${currentLevel-1} ด่าน)`;
+            }
+            actions.innerHTML = `<button class="btn" onclick="location.reload()">เล่นอีกครั้ง</button>`;
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+
+            if (!isPaused) {
+                globalTime++; 
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                drawMap();
+                
+                missionItems.forEach(item => item.draw());
+                negativeItems.forEach(item => item.draw());
+
+                player.update();
+                player.draw();
+                
+                ghosts.forEach(g => {
+                    g.update();
+                    g.draw();
+                });
+                
+                checkCollisions();
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            currentLevel = 1;
+            document.getElementById('game-container').className = '';
+            
+            generateItems();
+            player.reset();
+            ghosts.forEach(g => g.reset());
+            hearts = 5;
+            questionsAnswered = 0;
+            updateUI();
+            gameRunning = true;
+            document.getElementById('modal-overlay').style.visibility = 'hidden';
+            gameLoop();
+        }
+
+        // --- Controls ---
+        window.addEventListener('keydown', (e) => {
+            if (isPaused) return;
+            if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].indexOf(e.code) > -1) {
+                e.preventDefault();
+            }
+            if (player.frozen) return; 
+
+            switch(e.key) {
+                case 'ArrowUp': player.nextDir = { x: 0, y: -1 }; break;
+                case 'ArrowDown': player.nextDir = { x: 0, y: 1 }; break;
+                case 'ArrowLeft': player.nextDir = { x: -1, y: 0 }; break;
+                case 'ArrowRight': player.nextDir = { x: 1, y: 0 }; break;
+            }
+        });
+
+        // Initial Draw
+        drawMap();
+        document.getElementById('modal-overlay').style.visibility = 'visible'; 
+
+    </script>
+</body>
+</html>
